@@ -6874,6 +6874,7 @@ describe('v2 CSS-Module role-play regressions', () => {
 describe('v2 react-select v1 dropdown regressions', () => {
   it('parses and fills react-select v1 (.Select.dropdown-select) without mistaking .Select-value-label[role=option] for menu options', async () => {
     const { win, doc } = createWindow(`
+      <audio src="https://cdn.unipus.cn/test.mp3"></audio>
       <div class="questions">
         <div class="questions--fillScoopWrap-2r_Gl">
           <div class="questions--component-1ii4T">
@@ -7313,5 +7314,62 @@ describe('v2 sentencesToRead & individual-presentation-v2 speaking regressions',
     expect(await runWithDirections('准备 15 秒，作答 1 分钟。')).toContain('126-156 词');
     // 只有准备时间时回退默认 89s (186-231 词)，不误用准备时间
     expect(await runWithDirections('You have 30 seconds to prepare.')).toContain('186-231 词');
+  });
+
+  it('preserves space after dot for digit-starting answers (e.g. 1. 1962, 6. 1948) in chunked LISTENING_FILL_IN', async () => {
+    const inputsHtml = Array.from(
+      { length: 13 },
+      (_, i) =>
+        `<span>${i + 1})<span class="_placeHolder_ scoopComponent" data-index="${i + 1}"><input type="text" class="fill-blank--bc-input-DelG1" value=""></span></span>`,
+    ).join(' ');
+    const { win, doc } = createWindow(`
+      <audio src="https://cdn.unipus.cn/test.mp3"></audio>
+      <div class="questions">
+        <div class="questions--fillScoopWrap-2r_Gl">
+          <div class="questions--component-1ii4T">
+            <p>${inputsHtml}</p>
+          </div>
+        </div>
+        <button type="button" class="submit">提交</button>
+      </div>
+    `);
+    const questions = new V2QuestionParser({ win }).parseAll(doc);
+    expect(questions).toHaveLength(1);
+    expect([QuestionType.FILL_IN, QuestionType.LISTENING_FILL_IN]).toContain(questions[0].q_type);
+    expect(questions[0].blank_count).toBe(13);
+
+    const aiClient = {
+      enabled: true,
+      ask: vi
+        .fn()
+        .mockResolvedValueOnce(
+          '1. 1962 2. leave cars 3. public transport 4. build 5. keep 6. 1948 7. drove away 8. engineering problem',
+        )
+        .mockResolvedValueOnce(
+          '9. too heavy 10. strong 11. private 12. difficult to fly 13. traffic problems',
+        ),
+    };
+    const clock = fakeClock();
+    doc.querySelector('button.submit')!.addEventListener('click', () => {
+      const btn = doc.querySelector('button.submit') as HTMLButtonElement;
+      btn.textContent = '已提交';
+      btn.disabled = true;
+    });
+    const orch = new TaskOrchestrator({
+      win,
+      aiClient: aiClient as never,
+      answerProvider: null,
+      now: clock.now,
+      sleepFn: (ms) => clock.sleepFn(ms),
+      config: baseConfig({ answer_api_enabled: false }),
+    });
+    const res = await orch.solveV2Task({ doc, win, skipTranscription: true });
+    expect(res.outcome).toBe('done');
+    const filled = [...doc.querySelectorAll('input.fill-blank--bc-input-DelG1')].map(
+      (el) => (el as HTMLInputElement).value,
+    );
+    expect(filled[0]).toBe('1962');
+    expect(filled[5]).toBe('1948');
+    expect(filled[12]).toBe('traffic problems');
   });
 });

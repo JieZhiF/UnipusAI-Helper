@@ -216,7 +216,10 @@ function optionLetters(question: Question): string[] {
 
 function formatNumbered(values: readonly string[]): string {
   return values
-    .map((value, index) => (value ? `${index + 1}.${value}` : ''))
+    .map((value, index) => {
+      if (!value) return '';
+      return /^\d/.test(value) ? `${index + 1}. ${value}` : `${index + 1}.${value}`;
+    })
     .filter(Boolean)
     .join(' ');
 }

@@ -2170,7 +2170,9 @@ export class TaskOrchestrator {
           const local = global.slice(offset, offset + count);
           offset += count;
           answers[allQuestions.indexOf(question)] = local
-            .map((value, index) => `${index + 1}.${value}`)
+            .map((value, index) =>
+              /^\d/.test(value) ? `${index + 1}. ${value}` : `${index + 1}.${value}`,
+            )
             .join(' ');
         }
         for (const question of batch) {
@@ -2253,7 +2255,11 @@ export class TaskOrchestrator {
       });
       values.push(...adjusted);
     }
-    return values.map((value, index) => `${index + 1}.${value}`).join(' ');
+    return values
+      .map((value, index) =>
+        /^\d/.test(value) ? `${index + 1}. ${value}` : `${index + 1}.${value}`,
+      )
+      .join(' ');
   }
 
   private async _fillChunkRange(
