@@ -832,8 +832,9 @@ export class V2AnswerExecutor {
 
   private _dropdownClickTarget(trigger: Element): Element {
     return (
-      trigger.querySelector('.ant-dropdown-trigger, .ant-select-selector, [role="combobox"]') ??
-      trigger
+      trigger.querySelector(
+        '.ant-dropdown-trigger, .ant-select-selector, .Select-control, [role="combobox"]',
+      ) ?? trigger
     );
   }
 
@@ -937,7 +938,9 @@ export class V2AnswerExecutor {
   }
 
   private _selectedText(trigger: Element): string {
-    const selection = trigger.querySelector('.user-answer-text, .ant-select-selection-item');
+    const selection = trigger.querySelector(
+      '.user-answer-text, .ant-select-selection-item, .Select-value-label, .Select-placeholder',
+    );
     if (selection) return textOf(selection);
     if (trigger.tagName === 'SELECT') {
       const select = trigger as unknown as HTMLSelectElement;
@@ -991,6 +994,7 @@ export class V2AnswerExecutor {
     const selector =
       '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu, ' +
       '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item, ' +
+      '.Select-menu-outer, ' +
       '[role="listbox"], [class*="dropdown"] li, [class*="dropdownContent"], ' +
       '[class*="dropdown"]';
     const scope = trigger ? trigger.closest('.scoop-select-wrapper') ?? trigger : null;
@@ -1055,7 +1059,7 @@ export class V2AnswerExecutor {
   private _dropdownOptionNodes(popup: Element): Element[] {
     const standard = queryAll(
       popup,
-      '.ant-select-item-option, .ant-dropdown-menu-item, [role="option"], li[class*="option"], li',
+      '.ant-select-item-option, .ant-dropdown-menu-item, .Select-option, [role="option"]:not(.Select-value-label), li[class*="option"], li',
       this.win,
     );
     if (standard.length) return standard;

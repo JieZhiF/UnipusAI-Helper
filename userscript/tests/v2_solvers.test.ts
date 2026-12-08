@@ -6372,3 +6372,100 @@ describe('v2 multi-page pagination & choice stem extraction regressions', () => 
     expect(questions[0].q_type).toBe(QuestionType.VIDEO);
   });
 });
+
+describe('v2 react-select v1 dropdown regressions', () => {
+  it('parses and fills react-select v1 (.Select.dropdown-select) without mistaking .Select-value-label[role=option] for menu options', async () => {
+    const { win, doc } = createWindow(`
+      <div class="questions">
+        <div class="questions--fillScoopWrap-2r_Gl">
+          <div class="questions--component-1ii4T">
+            <p>
+              Do men today really like women with 1)
+              <span class="_placeHolder_ scoopComponent" data-index="1">
+                <div class="Select dropdown-select has-value Select--single" id="sel-1">
+                  <div class="Select-control" id="ctrl-1">
+                    <div class="Select-multi-value-wrapper">
+                      <div class="Select-value">
+                        <span class="Select-value-label" role="option" aria-selected="true"><div>blonde</div></span>
+                      </div>
+                      <div class="Select-input"><input role="combobox" value=""></div>
+                    </div>
+                    <span class="Select-arrow-zone"><span class="Select-arrow"></span></span>
+                  </div>
+                </div>
+              </span>
+              hair and 2)
+              <span class="_placeHolder_ scoopComponent" data-index="2">
+                <div class="Select dropdown-select has-value Select--single" id="sel-2">
+                  <div class="Select-control" id="ctrl-2">
+                    <div class="Select-multi-value-wrapper">
+                      <div class="Select-value">
+                        <span class="Select-value-label" role="option" aria-selected="true">点击选择</span>
+                      </div>
+                      <div class="Select-input"><input role="combobox" value=""></div>
+                    </div>
+                    <span class="Select-arrow-zone"><span class="Select-arrow"></span></span>
+                  </div>
+                </div>
+              </span>
+              eyes?
+            </p>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const attachSelectMenu = (selectEl: Element, ctrlEl: Element, choices: string[]) => {
+      ctrlEl.addEventListener('mousedown', () => {
+        const existing = selectEl.querySelector('.Select-menu-outer');
+        if (existing) {
+          existing.remove();
+          return;
+        }
+        const outer = doc.createElement('div');
+        outer.className = 'Select-menu-outer';
+        const menu = doc.createElement('div');
+        menu.className = 'Select-menu';
+        menu.setAttribute('role', 'listbox');
+        for (const choice of choices) {
+          const opt = doc.createElement('div');
+          opt.className = 'Select-option';
+          opt.setAttribute('role', 'option');
+          opt.textContent = choice;
+          opt.addEventListener('mousedown', () => {
+            selectEl.querySelector('.Select-value-label')!.textContent = choice;
+            outer.remove();
+          });
+          menu.appendChild(opt);
+        }
+        outer.appendChild(menu);
+        selectEl.appendChild(outer);
+      });
+    };
+
+    const sel1 = doc.getElementById('sel-1')!;
+    const sel2 = doc.getElementById('sel-2')!;
+    const ctrl1 = doc.getElementById('ctrl-1')!;
+    const ctrl2 = doc.getElementById('ctrl-2')!;
+    attachSelectMenu(sel1, ctrl1, ['blonde', 'dark']);
+    attachSelectMenu(sel2, ctrl2, ['green', 'blue']);
+
+    const questions = new V2QuestionParser({ win }).parseAll(doc);
+    expect(questions).toHaveLength(1);
+    expect(questions[0].q_type).toBe(QuestionType.DROPDOWN_SELECT);
+    expect(questions[0].inputs).toEqual([sel1, sel2]);
+    expect(questions[0].banked_blanks?.[0].options).toEqual(['blonde', 'dark']);
+    expect(questions[0].banked_blanks?.[1].options).toEqual(['green', 'blue']);
+
+    let ctrl1Clicks = 0;
+    ctrl1.addEventListener('mousedown', () => {
+      ctrl1Clicks += 1;
+    });
+
+    const executor = new V2AnswerExecutor({ win, sleepFn: async () => {} });
+    const ok = await executor._fillDropdownSelect(questions[0], '1. blonde\n2. blue');
+    expect(ok).toBe(true);
+    expect(ctrl1Clicks).toBe(0);
+    expect(sel2.querySelector('.Select-value-label')!.textContent).toBe('blue');
+  });
+});
