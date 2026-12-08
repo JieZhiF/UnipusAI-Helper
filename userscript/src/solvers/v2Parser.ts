@@ -634,22 +634,31 @@ export function peekDropdownOptions(trigger: Element, win?: Window | null): stri
   if (!trigger) return [];
   const doc = trigger.ownerDocument;
   const clickTarget =
-    trigger.querySelector('.ant-dropdown-trigger, .ant-select-selector, [role="combobox"]') ??
-    trigger;
-  const optionNodes = (): Element[] =>
-    queryAll(
-      doc,
-      '.ant-select-item-option, .ant-dropdown-menu-item, [role="option"], li[class*="option"]',
-      win,
-    );
-  const read = (): string[] => dedupeStrings(optionNodes().map((node) => textOf(node)));
+    trigger.querySelector(
+      '.ant-dropdown-trigger, .ant-select-selector, .Select-control, [role="combobox"]',
+    ) ?? trigger;
+  const optionSelector =
+    '.ant-select-item-option, .ant-dropdown-menu-item, .Select-option, [role="option"]:not(.Select-value-label), li[class*="option"]';
+  const ownScoped = trigger.matches('.Select, .scoop-select-wrapper');
+  const optionNodes = (): Element[] => {
+    if (ownScoped) {
+      const own = queryAll(trigger, optionSelector, win);
+      if (own.length) return own;
+    }
+    return queryAll(doc, optionSelector, win);
+  };
   try {
-    const existing = read();
+    const beforeNodes = new Set(optionNodes());
+    const existing = ownScoped
+      ? dedupeStrings(queryAll(trigger, optionSelector, win).map((node) => textOf(node)))
+      : dedupeStrings([...beforeNodes].map((node) => textOf(node)));
     if (existing.length) return existing;
-    const beforeCount = optionNodes().length;
+    const beforeCount = beforeNodes.size;
     if (!safeClick(clickTarget, win)) jsMouseClick(clickTarget, win);
-    const nodesAfter = optionNodes();
-    const options = dedupeStrings(nodesAfter.map((node) => textOf(node)));
+    const nodesAfter = optionNodes().filter((node) => !beforeNodes.has(node));
+    const options = dedupeStrings(
+      (nodesAfter.length ? nodesAfter : optionNodes()).map((node) => textOf(node)),
+    );
     try {
       const view = doc.defaultView;
       const KeyboardEventCtor = view?.KeyboardEvent ?? KeyboardEvent;
@@ -2248,7 +2257,7 @@ export class V2QuestionParser {
     const out: Element[] = [];
     const seen = new Set<Element>();
     const selector =
-      '.scoop-select-wrapper, .ant-select, .ant-select-selector, .ant-dropdown-trigger, [role="combobox"], select';
+      '.scoop-select-wrapper, .ant-select, .ant-select-selector, .ant-dropdown-trigger, .Select.dropdown-select, .Select.Select--single, .Select.Select--multi, [role="combobox"], select';
     const matched = queryAll(container, selector, this.win);
     for (const element of matched) {
       // 通用祖先去重：只保留最外层触发器容器（如 .scoop-select-wrapper 内含 .ant-dropdown-trigger、
